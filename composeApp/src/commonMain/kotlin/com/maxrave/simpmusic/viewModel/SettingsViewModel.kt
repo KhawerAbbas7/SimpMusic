@@ -31,6 +31,9 @@ import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.EqualizerPresetEntity
 import com.maxrave.domain.data.entities.GoogleAccountEntity
+import com.maxrave.domain.data.model.customplayback.CustomPlaybackApiConfig
+import com.maxrave.domain.data.model.customplayback.CustomPlaybackField
+import com.maxrave.domain.data.model.customplayback.CustomPlaybackHttpMethod
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.player.CrossfeedLevel
 import com.maxrave.domain.data.player.EqualizerSettings
@@ -57,6 +60,8 @@ import com.maxrave.domain.repository.EqualizerRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
+import com.maxrave.domain.repository.CustomPlaybackApiRepository
+import com.maxrave.domain.repository.CustomPlaybackApiTestResult
 import com.maxrave.domain.repository.LyricsRomanizerRepository
 import com.maxrave.domain.repository.PlaybackPositionRepository
 import com.maxrave.domain.repository.SongRepository
@@ -163,6 +168,7 @@ class SettingsViewModel(
     private val librarySyncRepository: LibrarySyncRepository,
     private val playbackPositionRepository: PlaybackPositionRepository,
     private val equalizerRepository: EqualizerRepository,
+    private val customPlaybackApiRepository: CustomPlaybackApiRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
@@ -257,6 +263,14 @@ class SettingsViewModel(
     val customOpenAIBaseUrl: StateFlow<String> = _customOpenAIBaseUrl
     private val _customOpenAIHeaders = MutableStateFlow<String>("")
     val customOpenAIHeaders: StateFlow<String> = _customOpenAIHeaders
+
+    private val _customPlaybackApiConfig = MutableStateFlow(CustomPlaybackApiConfig())
+    val customPlaybackApiConfig: StateFlow<CustomPlaybackApiConfig> = _customPlaybackApiConfig
+    private val _customPlaybackApiTesting = MutableStateFlow(false)
+    val customPlaybackApiTesting: StateFlow<Boolean> = _customPlaybackApiTesting
+    private val _customPlaybackApiTestResult = MutableStateFlow<CustomPlaybackApiTestResult?>(null)
+    val customPlaybackApiTestResult: StateFlow<CustomPlaybackApiTestResult?> = _customPlaybackApiTestResult
+    private var customPlaybackApiTestJob: Job? = null
     private val _crossfadeEnabled = MutableStateFlow<Boolean>(false)
     val crossfadeEnabled: StateFlow<Boolean> = _crossfadeEnabled
     private val _crossfadeDuration = MutableStateFlow<Int>(5000)
@@ -481,6 +495,7 @@ class SettingsViewModel(
         getCustomModelId()
         getCustomOpenAIBaseUrl()
         getCustomOpenAIHeaders()
+        observeCustomPlaybackApiConfig()
         getKillServiceOnExit()
         getCrossfadeEnabled()
         getCrossfadeDuration()
@@ -1282,6 +1297,72 @@ class SettingsViewModel(
             dataStoreManager.setCustomOpenAIHeaders(headers)
             getCustomOpenAIHeaders()
         }
+    }
+
+    private fun observeCustomPlaybackApiConfig() {
+        viewModelScope.launch {
+            dataStoreManager.customPlaybackApiConfig.collect { config ->
+                _customPlaybackApiConfig.value = config.sanitized()
+            }
+        }
+    }
+
+    private fun updateCustomPlaybackApiConfig(transform: (CustomPlaybackApiConfig) -> CustomPlaybackApiConfig) {
+        _customPlaybackApiTestResult.value = null
+        viewModelScope.launch {
+            dataStoreManager.updateCustomPlaybackApiConfig(transform)
+        }
+    }
+
+    fun setCustomPlaybackApiEnabled(enabled: Boolean) {
+        updateCustomPlaybackApiConfig { it.copy(enabled = enabled) }
+    }
+
+    fun setCustomPlaybackApiEndpoint(endpoint: String) {
+        updateCustomPlaybackApiConfig { it.copy(endpoint = endpoint.trim()) }
+    }
+
+    fun setCustomPlaybackApiMethod(method: CustomPlaybackHttpMethod) {
+        updateCustomPlaybackApiConfig { it.copy(method = method) }
+    }
+
+    fun setCustomPlaybackApiInterval(seconds: Int) {
+        updateCustomPlaybackApiConfig { it.copy(updateIntervalSeconds = seconds) }
+    }
+
+    fun setCustomPlaybackApiHeaders(headersJson: String) {
+        updateCustomPlaybackApiConfig { it.copy(headersJson = headersJson.trim()) }
+    }
+
+    fun setCustomPlaybackApiField(
+        field: CustomPlaybackField,
+        enabled: Boolean,
+    ) {
+        updateCustomPlaybackApiConfig { it.copy(fields = it.fields.withField(field, enabled)) }
+    }
+
+    fun setCustomPlaybackApiOmitNullFields(omitNullFields: Boolean) {
+        updateCustomPlaybackApiConfig { it.copy(omitNullFields = omitNullFields) }
+    }
+
+    fun testCustomPlaybackApiConnection() {
+        customPlaybackApiTestJob?.cancel()
+        _customPlaybackApiTesting.value = true
+        _customPlaybackApiTestResult.value = null
+        customPlaybackApiTestJob =
+            viewModelScope.launch {
+                val result =
+                    try {
+                        val config = dataStoreManager.customPlaybackApiConfig.first().sanitized()
+                        customPlaybackApiRepository.testConnection(config)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        CustomPlaybackApiTestResult(false, null, e::class.simpleName)
+                    }
+                _customPlaybackApiTestResult.value = result
+                _customPlaybackApiTesting.value = false
+            }
     }
 
     private fun getAIProvider() {

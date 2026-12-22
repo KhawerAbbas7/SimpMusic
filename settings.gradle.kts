@@ -64,6 +64,7 @@ include(
     ":listenTogether",
     ":loginSync",
     ":listenbrainz",
+    ":customPlaybackApi",
     ":librefm",
     ":teal",
     ":lanCast",
@@ -89,6 +90,7 @@ project(":discord").projectDir = File(serviceDir, "discord")
 project(":listenTogether").projectDir = File(serviceDir, "listenTogether")
 project(":loginSync").projectDir = File(serviceDir, "loginSync")
 project(":listenbrainz").projectDir = File(serviceDir, "listenbrainz")
+project(":customPlaybackApi").projectDir = File(serviceDir, "customPlaybackApi")
 project(":librefm").projectDir = File(serviceDir, "librefm")
 project(":teal").projectDir = File(serviceDir, "teal")
 project(":lanCast").projectDir = File(serviceDir, "lanCast")

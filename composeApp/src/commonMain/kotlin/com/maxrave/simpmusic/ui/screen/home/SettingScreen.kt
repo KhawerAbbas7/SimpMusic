@@ -139,6 +139,11 @@ import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.domain.extension.now
+import com.maxrave.domain.data.model.customplayback.CustomPlaybackApiConfig
+import com.maxrave.domain.data.model.customplayback.CustomPlaybackField
+import com.maxrave.domain.data.model.customplayback.CustomPlaybackHttpMethod
+import com.maxrave.domain.data.model.customplayback.isValidCustomPlaybackEndpoint
+import com.maxrave.domain.data.model.customplayback.parseCustomPlaybackHeaders
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
@@ -277,6 +282,43 @@ import simpmusic.composeapp.generated.resources.custom_base_url_message
 import simpmusic.composeapp.generated.resources.custom_headers
 import simpmusic.composeapp.generated.resources.custom_headers_json
 import simpmusic.composeapp.generated.resources.custom_headers_message
+import simpmusic.composeapp.generated.resources.custom_playback_api
+import simpmusic.composeapp.generated.resources.custom_playback_api_description
+import simpmusic.composeapp.generated.resources.custom_playback_api_enable
+import simpmusic.composeapp.generated.resources.custom_playback_api_enable_description
+import simpmusic.composeapp.generated.resources.custom_playback_api_endpoint
+import simpmusic.composeapp.generated.resources.custom_playback_api_endpoint_message
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_album
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_artist
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_artwork
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_device
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_duration
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_position
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_progress
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_source
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_speed
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_state
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_title
+import simpmusic.composeapp.generated.resources.custom_playback_api_field_track_id
+import simpmusic.composeapp.generated.resources.custom_playback_api_headers_message
+import simpmusic.composeapp.generated.resources.custom_playback_api_interval
+import simpmusic.composeapp.generated.resources.custom_playback_api_interval_invalid
+import simpmusic.composeapp.generated.resources.custom_playback_api_interval_message
+import simpmusic.composeapp.generated.resources.custom_playback_api_interval_value
+import simpmusic.composeapp.generated.resources.custom_playback_api_invalid_endpoint
+import simpmusic.composeapp.generated.resources.custom_playback_api_invalid_headers
+import simpmusic.composeapp.generated.resources.custom_playback_api_method
+import simpmusic.composeapp.generated.resources.custom_playback_api_omit_null
+import simpmusic.composeapp.generated.resources.custom_playback_api_omit_null_description
+import simpmusic.composeapp.generated.resources.custom_playback_api_payload
+import simpmusic.composeapp.generated.resources.custom_playback_api_payload_description
+import simpmusic.composeapp.generated.resources.custom_playback_api_test_connected
+import simpmusic.composeapp.generated.resources.custom_playback_api_test_connection
+import simpmusic.composeapp.generated.resources.custom_playback_api_test_failed
+import simpmusic.composeapp.generated.resources.custom_playback_api_test_failure
+import simpmusic.composeapp.generated.resources.custom_playback_api_test_idle
+import simpmusic.composeapp.generated.resources.custom_playback_api_test_success
+import simpmusic.composeapp.generated.resources.custom_playback_api_testing
 import simpmusic.composeapp.generated.resources.default_model_kilo
 import simpmusic.composeapp.generated.resources.headers_json
 import simpmusic.composeapp.generated.resources.intro_login_to_listenbrainz
@@ -828,6 +870,9 @@ fun SettingScreen(
     val tipsEnabled by tipCoordinator.tipsEnabled.collectAsStateWithLifecycle()
     val tealHandle by viewModel.tealHandle.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
+    val customPlaybackApiConfig by viewModel.customPlaybackApiConfig.collectAsStateWithLifecycle()
+    val customPlaybackApiTesting by viewModel.customPlaybackApiTesting.collectAsStateWithLifecycle()
+    val customPlaybackApiTestResult by viewModel.customPlaybackApiTestResult.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
@@ -2606,6 +2651,223 @@ fun SettingScreen(
                         switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
                         isEnable = discordLoggedIn,
                     )
+                }
+            }
+            item(key = "custom_playback_api") {
+                SettingGroup(
+                    title = stringResource(Res.string.custom_playback_api),
+                    footer = {
+                        Text(
+                            text = stringResource(Res.string.custom_playback_api_description),
+                            style = typo().bodySmall,
+                        )
+                    },
+                ) {
+                    val endpointTitle = stringResource(Res.string.custom_playback_api_endpoint)
+                    val invalidEndpoint = stringResource(Res.string.custom_playback_api_invalid_endpoint)
+                    val endpointMessage = stringResource(Res.string.custom_playback_api_endpoint_message)
+                    val methodTitle = stringResource(Res.string.custom_playback_api_method)
+                    val intervalTitle = stringResource(Res.string.custom_playback_api_interval)
+                    val intervalLabel = stringResource(Res.string.custom_playback_api_interval)
+                    val minInterval = CustomPlaybackApiConfig.MIN_UPDATE_INTERVAL_SECONDS
+                    val maxInterval = CustomPlaybackApiConfig.MAX_UPDATE_INTERVAL_SECONDS
+                    val intervalMessage = stringResource(Res.string.custom_playback_api_interval_message, minInterval, maxInterval)
+                    val invalidInterval = stringResource(Res.string.custom_playback_api_interval_invalid, minInterval, maxInterval)
+                    val headersTitle = stringResource(Res.string.custom_headers_json)
+                    val headersLabel = stringResource(Res.string.headers_json)
+                    val invalidHeaders = stringResource(Res.string.custom_playback_api_invalid_headers)
+                    val headersMessage = stringResource(Res.string.custom_playback_api_headers_message)
+                    val methodOptions = listOf(CustomPlaybackHttpMethod.POST to "POST", CustomPlaybackHttpMethod.PUT to "PUT")
+                    val testResult = customPlaybackApiTestResult
+                    val testSubtitle =
+                        when {
+                            customPlaybackApiTesting -> stringResource(Res.string.custom_playback_api_testing)
+                            testResult == null -> stringResource(Res.string.custom_playback_api_test_idle)
+                            testResult.success ->
+                                testResult.statusCode?.let {
+                                    stringResource(Res.string.custom_playback_api_test_success, it)
+                                } ?: stringResource(Res.string.custom_playback_api_test_connected)
+                            else ->
+                                testResult.message?.let {
+                                    stringResource(Res.string.custom_playback_api_test_failure, it)
+                                } ?: stringResource(Res.string.custom_playback_api_test_failed)
+                        }
+                    SettingItem(
+                        title = stringResource(Res.string.custom_playback_api_enable),
+                        subtitle = stringResource(Res.string.custom_playback_api_enable_description),
+                        switch = (customPlaybackApiConfig.enabled to { viewModel.setCustomPlaybackApiEnabled(it) }),
+                    )
+                    SettingItem(
+                        title = endpointTitle,
+                        subtitle = customPlaybackApiConfig.endpoint.ifEmpty { stringResource(Res.string.not_set) },
+                        smallSubtitle = true,
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = endpointTitle,
+                                    textField =
+                                        SettingAlertState.TextFieldData(
+                                            label = endpointTitle,
+                                            value = customPlaybackApiConfig.endpoint,
+                                            verifyCodeBlock = { input ->
+                                                val trimmed = input.trim()
+                                                (trimmed.isEmpty() || isValidCustomPlaybackEndpoint(trimmed)) to invalidEndpoint
+                                            },
+                                        ),
+                                    message = endpointMessage,
+                                    confirm =
+                                        runBlocking { getString(Res.string.set) } to { state ->
+                                            val endpoint = state.textField?.value?.trim().orEmpty()
+                                            viewModel.setCustomPlaybackApiEndpoint(endpoint)
+                                            if (endpoint.isNotEmpty()) localNetworkPermission.requestIfNeeded(endpoint)
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    SettingItem(
+                        title = methodTitle,
+                        subtitle = customPlaybackApiConfig.method.name,
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = methodTitle,
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect =
+                                                methodOptions.map { (method, label) ->
+                                                    (method == customPlaybackApiConfig.method) to label
+                                                },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            methodOptions.firstOrNull { it.second == selected }?.first?.let {
+                                                viewModel.setCustomPlaybackApiMethod(it)
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    SettingItem(
+                        title = intervalTitle,
+                        subtitle = stringResource(Res.string.custom_playback_api_interval_value, customPlaybackApiConfig.updateIntervalSeconds),
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = intervalTitle,
+                                    textField =
+                                        SettingAlertState.TextFieldData(
+                                            label = intervalLabel,
+                                            value = customPlaybackApiConfig.updateIntervalSeconds.toString(),
+                                            verifyCodeBlock = { input ->
+                                                val parsed = input.trim().toIntOrNull()
+                                                (parsed != null && parsed in minInterval..maxInterval) to invalidInterval
+                                            },
+                                        ),
+                                    message = intervalMessage,
+                                    confirm =
+                                        runBlocking { getString(Res.string.set) } to { state ->
+                                            state.textField?.value?.trim()?.toIntOrNull()?.let {
+                                                viewModel.setCustomPlaybackApiInterval(it)
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.custom_headers),
+                        subtitle =
+                            stringResource(
+                                if (customPlaybackApiConfig.headersJson.isNotEmpty()) {
+                                    Res.string.configured
+                                } else {
+                                    Res.string.not_set
+                                },
+                            ),
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = headersTitle,
+                                    textField =
+                                        SettingAlertState.TextFieldData(
+                                            label = headersLabel,
+                                            value = customPlaybackApiConfig.headersJson,
+                                            verifyCodeBlock = { input ->
+                                                (parseCustomPlaybackHeaders(input) != null) to invalidHeaders
+                                            },
+                                        ),
+                                    message = headersMessage,
+                                    confirm =
+                                        runBlocking { getString(Res.string.set) } to { state ->
+                                            viewModel.setCustomPlaybackApiHeaders(state.textField?.value.orEmpty())
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.custom_playback_api_test_connection),
+                        subtitle = testSubtitle,
+                        isEnable = !customPlaybackApiTesting,
+                        onClick = {
+                            localNetworkPermission.requestIfNeeded(customPlaybackApiConfig.endpoint.trim()) {
+                                viewModel.testCustomPlaybackApiConnection()
+                            }
+                        },
+                    )
+                }
+            }
+            item(key = "custom_playback_api_payload") {
+                SettingGroup(
+                    title = stringResource(Res.string.custom_playback_api_payload),
+                    footer = {
+                        Text(
+                            text = stringResource(Res.string.custom_playback_api_payload_description),
+                            style = typo().bodySmall,
+                        )
+                    },
+                ) {
+                    val fieldRows =
+                        listOf(
+                            Triple(CustomPlaybackField.TRACK_TITLE, stringResource(Res.string.custom_playback_api_field_title), "track.title"),
+                            Triple(CustomPlaybackField.TRACK_ARTIST, stringResource(Res.string.custom_playback_api_field_artist), "track.artist"),
+                            Triple(CustomPlaybackField.TRACK_ALBUM, stringResource(Res.string.custom_playback_api_field_album), "track.album"),
+                            Triple(CustomPlaybackField.ARTWORK_URL, stringResource(Res.string.custom_playback_api_field_artwork), "track.artwork_url"),
+                            Triple(CustomPlaybackField.DURATION, stringResource(Res.string.custom_playback_api_field_duration), "track.duration"),
+                            Triple(CustomPlaybackField.POSITION, stringResource(Res.string.custom_playback_api_field_position), "playback.position"),
+                            Triple(CustomPlaybackField.PROGRESS, stringResource(Res.string.custom_playback_api_field_progress), "playback.progress"),
+                            Triple(CustomPlaybackField.PLAYBACK_STATE, stringResource(Res.string.custom_playback_api_field_state), "playback.state"),
+                            Triple(CustomPlaybackField.PLAYBACK_SPEED, stringResource(Res.string.custom_playback_api_field_speed), "playback.speed"),
+                            Triple(CustomPlaybackField.TRACK_ID, stringResource(Res.string.custom_playback_api_field_track_id), "track.track_id"),
+                            Triple(CustomPlaybackField.SOURCE, stringResource(Res.string.custom_playback_api_field_source), "source"),
+                            Triple(CustomPlaybackField.DEVICE_INFO, stringResource(Res.string.custom_playback_api_field_device), "device"),
+                        )
+                    SettingItem(
+                        title = stringResource(Res.string.custom_playback_api_omit_null),
+                        subtitle = stringResource(Res.string.custom_playback_api_omit_null_description),
+                        smallSubtitle = true,
+                        switch = (customPlaybackApiConfig.omitNullFields to { viewModel.setCustomPlaybackApiOmitNullFields(it) }),
+                    )
+                    fieldRows.forEach { (field, fieldTitle, path) ->
+                        SettingItem(
+                            title = fieldTitle,
+                            subtitle = path,
+                            smallSubtitle = true,
+                            switch =
+                                (
+                                    customPlaybackApiConfig.fields.isEnabled(field) to { enabled ->
+                                        viewModel.setCustomPlaybackApiField(field, enabled)
+                                    }
+                                ),
+                        )
+                    }
                 }
             }
             // Last.fm, ListenBrainz, Libre.fm and teal.fm live on their own page, as Media quality does.
