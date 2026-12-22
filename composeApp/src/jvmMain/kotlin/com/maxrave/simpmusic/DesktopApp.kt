@@ -101,6 +101,7 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.inject
 import org.koin.mp.KoinPlatform.getKoin
+import org.simpmusic.customplayback.CustomPlaybackApiObserver
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import simpmusic.composeapp.generated.resources.Res
@@ -274,6 +275,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         )
         loadKoinModules(viewModelModule)
     }
+    // `createdAtStart` does not fire for modules added with loadKoinModules, so start the
+    // playback observer explicitly for the lifetime of the process.
+    getKoin().get<CustomPlaybackApiObserver>()
 
     val language =
         runBlocking {

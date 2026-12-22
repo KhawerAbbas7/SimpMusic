@@ -31,9 +31,11 @@ import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.EqualizerPresetEntity
 import com.maxrave.domain.data.entities.GoogleAccountEntity
-import com.maxrave.domain.data.model.customplayback.CustomPlaybackApiConfig
-import com.maxrave.domain.data.model.customplayback.CustomPlaybackField
-import com.maxrave.domain.data.model.customplayback.CustomPlaybackHttpMethod
+import org.simpmusic.customplayback.CustomPlaybackApiConfig
+import org.simpmusic.customplayback.CustomPlaybackField
+import org.simpmusic.customplayback.CustomPlaybackHttpMethod
+import org.simpmusic.customplayback.CustomPlaybackApiRepository
+import org.simpmusic.customplayback.CustomPlaybackApiTestResult
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.player.CrossfeedLevel
 import com.maxrave.domain.data.player.EqualizerSettings
@@ -60,8 +62,6 @@ import com.maxrave.domain.repository.EqualizerRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
-import com.maxrave.domain.repository.CustomPlaybackApiRepository
-import com.maxrave.domain.repository.CustomPlaybackApiTestResult
 import com.maxrave.domain.repository.LyricsRomanizerRepository
 import com.maxrave.domain.repository.PlaybackPositionRepository
 import com.maxrave.domain.repository.SongRepository
@@ -1301,7 +1301,7 @@ class SettingsViewModel(
 
     private fun observeCustomPlaybackApiConfig() {
         viewModelScope.launch {
-            dataStoreManager.customPlaybackApiConfig.collect { config ->
+            customPlaybackApiRepository.config.collect { config ->
                 _customPlaybackApiConfig.value = config.sanitized()
             }
         }
@@ -1310,7 +1310,7 @@ class SettingsViewModel(
     private fun updateCustomPlaybackApiConfig(transform: (CustomPlaybackApiConfig) -> CustomPlaybackApiConfig) {
         _customPlaybackApiTestResult.value = null
         viewModelScope.launch {
-            dataStoreManager.updateCustomPlaybackApiConfig(transform)
+            customPlaybackApiRepository.updateConfig(transform)
         }
     }
 
@@ -1353,7 +1353,7 @@ class SettingsViewModel(
             viewModelScope.launch {
                 val result =
                     try {
-                        val config = dataStoreManager.customPlaybackApiConfig.first().sanitized()
+                        val config = customPlaybackApiRepository.config.first().sanitized()
                         customPlaybackApiRepository.testConnection(config)
                     } catch (e: CancellationException) {
                         throw e

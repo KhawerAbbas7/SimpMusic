@@ -139,11 +139,11 @@ import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.domain.extension.now
-import com.maxrave.domain.data.model.customplayback.CustomPlaybackApiConfig
-import com.maxrave.domain.data.model.customplayback.CustomPlaybackField
-import com.maxrave.domain.data.model.customplayback.CustomPlaybackHttpMethod
-import com.maxrave.domain.data.model.customplayback.isValidCustomPlaybackEndpoint
-import com.maxrave.domain.data.model.customplayback.parseCustomPlaybackHeaders
+import org.simpmusic.customplayback.CustomPlaybackApiConfig
+import org.simpmusic.customplayback.CustomPlaybackField
+import org.simpmusic.customplayback.CustomPlaybackHttpMethod
+import org.simpmusic.customplayback.isValidCustomPlaybackEndpoint
+import org.simpmusic.customplayback.parseCustomPlaybackHeaders
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem

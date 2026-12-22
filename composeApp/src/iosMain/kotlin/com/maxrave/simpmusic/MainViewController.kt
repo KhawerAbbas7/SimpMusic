@@ -40,6 +40,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import okio.Path.Companion.toPath
+import org.simpmusic.customplayback.CustomPlaybackApiObserver
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import com.maxrave.common.SELECTED_LANGUAGE
@@ -123,6 +124,9 @@ private fun startIosKoin() {
         ))
         loadKoinModules(viewModelModule)
     }
+    // `createdAtStart` does not fire for modules added with loadKoinModules, so start the
+    // playback observer explicitly for the lifetime of this Koin instance.
+    getKoin().get<CustomPlaybackApiObserver>()
     // Here rather than once at launch: restartIosApp builds a new handler each time it starts Koin again.
     val handler = getKoin().get<MediaPlayerHandler>()
     if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
@@ -177,6 +181,7 @@ fun restartIosApp(beforeStart: () -> Unit = {}) {
 
 private suspend fun rebuildApp(beforeStart: () -> Unit) {
     val koin = getKoin()
+    runCatching { koin.get<CustomPlaybackApiObserver>().close() }.onFailure { Logger.e("Restart", "observer close", it) }
     runCatching { koin.get<MediaPlayerHandler>().release() }.onFailure { Logger.e("Restart", "handler release", it) }
     runCatching { koin.get<MediaPlayerInterface>().release() }.onFailure { Logger.e("Restart", "player release", it) }
     closeIosDataStores()

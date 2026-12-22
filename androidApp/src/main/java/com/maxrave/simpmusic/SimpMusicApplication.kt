@@ -63,6 +63,7 @@ import org.koin.core.context.startKoin
 import com.maxrave.simpmusic.carlights.carLightsModule
 import org.koin.core.logger.Level
 import org.simpmusic.crashlytics.configCrashlytics
+import org.simpmusic.customplayback.CustomPlaybackApiObserver
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import java.io.File
@@ -100,6 +101,9 @@ class SimpMusicApplication :
             loadKoinModules(viewModelModule)
             loadKoinModules(carLightsModule)
         }
+        // `createdAtStart` does not fire for modules added with loadKoinModules, so start the
+        // playback observer explicitly for the lifetime of the process.
+        get<CustomPlaybackApiObserver>()
         // provide custom configuration
         val workConfig =
             Configuration

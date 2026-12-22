@@ -146,6 +146,8 @@ kotlin {
             api(projects.discord)
             // ListenBrainz: Settings checks a pasted token before saving it.
             implementation(projects.listenbrainz)
+            // Custom Playback API: settings, payload construction, HTTP delivery and playback observer.
+            api(projects.customPlaybackApi)
             // Libre.fm login (authorize URL, session exchange) and teal.fm account check, as for ListenBrainz.
             implementation(projects.librefm)
             implementation(projects.teal)

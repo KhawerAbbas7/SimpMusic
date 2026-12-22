@@ -63,9 +63,22 @@ import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import com.maxrave.simpmusic.viewModel.MediaQualityViewModel
+import org.simpmusic.customplayback.CustomPlaybackApiObserver
+import org.simpmusic.customplayback.CustomPlaybackApiRepository
+import org.simpmusic.customplayback.CustomPlaybackApiRepositoryImpl
 
 val viewModelModule =
     module {
+        single<CustomPlaybackApiRepository> {
+            CustomPlaybackApiRepositoryImpl(get())
+        }
+        single<CustomPlaybackApiObserver>(createdAtStart = true) {
+            CustomPlaybackApiObserver(
+                mediaPlayerHandler = get(),
+                repository = get(),
+                appIdentity = get(),
+            )
+        }
         single {
             SharedViewModel(
                 get(),
